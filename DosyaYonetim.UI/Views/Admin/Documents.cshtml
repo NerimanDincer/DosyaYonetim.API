@@ -1,0 +1,161 @@
+﻿@{
+    ViewData["Title"] = "Dosyalarım";
+    Layout = "_LayoutAdmin";
+}
+
+<h1 class="h3 mb-4 text-gray-800">Dosyalarım</h1>
+
+<div class="card shadow mb-4">
+    <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+        <h6 class="m-0 font-weight-bold text-primary">Sisteme Yüklenen Dosyalar</h6>
+        <button class="btn btn-sm btn-info" data-toggle="modal" data-target="#addDocumentModal">Yeni Dosya Yükle</button>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-bordered" width="100%" cellspacing="0">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Dosya Adı</th>
+                        <th>Yüklenme Tarihi</th>
+                    </tr>
+                </thead>
+                <tbody id="documentList">
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addDocumentModal" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="exampleModalLabel">Yeni Dosya Ekle</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Dosya Adı</label>
+                    <input type="text" class="form-control" id="txtDocumentName" placeholder="Örn: Vize_Notlari.pdf">
+                </div>
+                <div class="form-group">
+                    <label>Hangi Klasöre Eklenecek?</label>
+                    <select class="form-control" id="ddlFolders">
+                        <option value="">-- Yükleniyor... --</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-info" id="btnSaveDocument">Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            var token = localStorage.getItem("token");
+
+            if (!token) {
+                window.location.href = "/Auth/Login";
+                return;
+            }
+
+            // Sayfa yüklendiğinde klasörleri çekip Dropdown'a dolduruyoruz
+            $.ajax({
+                url: "https://localhost:7218/api/Folders",
+                type: "GET",
+                headers: { "Authorization": "Bearer " + token },
+                success: function (folders) {
+                    var options = "<option value=''>-- Lütfen Bir Klasör Seçin --</option>";
+                    $.each(folders, function (index, folder) {
+                        options += "<option value='" + folder.id + "'>" + folder.name + "</option>";
+                    });
+                    $("#ddlFolders").html(options);
+                }
+            });
+
+            // Dosyaları API'den çekiyoruz
+            $.ajax({
+                url: "https://localhost:7218/api/Documents",
+                type: "GET",
+                headers: {
+                    "Authorization": "Bearer " + token
+                },
+                success: function (data) {
+                    var html = "";
+                    $.each(data, function (index, item) {
+                        var date = new Date(item.created).toLocaleDateString('tr-TR');
+
+                        html += "<tr>";
+                        html += "<td>" + item.id + "</td>";
+                        html += "<td><i class='fas fa-file-alt text-info mr-2'></i> " + item.name + "</td>";
+                        html += "<td>" + date + "</td>";
+                        html += "</tr>";
+                    });
+
+                    $("#documentList").html(html);
+                },
+                error: function (err) {
+                    alert("Dosyalar getirilirken bir hata oluştu! Token süresi dolmuş olabilir.");
+                }
+            });
+
+            // Dosya Kaydet butonuna tıklandığında çalışacak kod
+            $("#btnSaveDocument").click(function () {
+                // .trim() eklendi! Artık boşlukları affetmiyoruz.
+                var docName = $("#txtDocumentName").val().trim();
+                var folderId = $("#ddlFolders").val();
+
+                if (!docName || !folderId) {
+                    alert("Lütfen dosya adını ve klasör seçiminizi eksiksiz yapın!");
+                    return;
+                }
+
+                var isDuplicate = false;
+
+                $("#documentList tr").each(function () {
+                    var existingName = $(this).find("td:eq(1)").text().trim();
+                    if (existingName === docName) {
+                        isDuplicate = true;
+                    }
+                });
+
+                if (isDuplicate) {
+                    alert("Uyarı: '" + docName + "' adında bir dosya bu listede zaten var! Lütfen farklı bir isim belirleyin.");
+                    return;
+                }
+
+                var newDocumentData = {
+                    name: docName,
+                    folderId: parseInt(folderId),
+                    path: "/uploads/temp/",
+                    extension: docName.split('.').pop() || "bilinmiyor"
+                };
+
+                $.ajax({
+                    url: "https://localhost:7218/api/Documents",
+                    type: "POST",
+                    headers: {
+                        "Authorization": "Bearer " + token
+                    },
+                    contentType: "application/json",
+                    data: JSON.stringify(newDocumentData),
+                    success: function (response) {
+                        $('#addDocumentModal').modal('hide');
+                        location.reload();
+                    },
+                    error: function (err) {
+                        alert("Dosya veri tabanına eklenirken beklenmeyen bir hata oluştu!");
+                        console.log(err);
+                    }
+                });
+            });
+        });
+    </script>
+}

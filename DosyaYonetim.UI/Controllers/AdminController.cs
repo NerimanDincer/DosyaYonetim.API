@@ -8,5 +8,13 @@ namespace DosyaYonetim.UI.Controllers
         {
             return View();
         }
+        public IActionResult Folders()
+        {
+            return View();
+        }
+        public IActionResult Documents()
+        {
+            return View();
+        }
     }
 }

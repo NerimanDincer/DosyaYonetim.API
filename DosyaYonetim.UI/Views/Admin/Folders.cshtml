@@ -1,0 +1,126 @@
+﻿@{
+    ViewData["Title"] = "Klasörlerim";
+    Layout = "_LayoutAdmin";
+}
+
+<h1 class="h3 mb-4 text-gray-800">Klasörlerim</h1>
+
+<div class="card shadow mb-4">
+    <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+        <h6 class="m-0 font-weight-bold text-primary">Kayıtlı Klasörler Listesi</h6>
+        <button class="btn btn-sm btn-success" data-toggle="modal" data-target="#addFolderModal">Yeni Klasör Ekle</button>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-bordered" width="100%" cellspacing="0">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Klasör Adı</th>
+                        <th>Oluşturulma Tarihi</th>
+                    </tr>
+                </thead>
+                <tbody id="folderList">
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="addFolderModal" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="exampleModalLabel">Yeni Klasör Oluştur</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Klasör Adı</label>
+                    <input type="text" class="form-control" id="txtFolderName" placeholder="Örn: Tatil Fotoğrafları">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-success" id="btnSaveFolder">Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            // Tarayıcıdan giriş yaparken kaydettiğimiz token'ı alıyoruz
+            var token = localStorage.getItem("token");
+
+            // Eğer token yoksa (giriş yapmamışsa) zorla login sayfasına gönder
+            if (!token) {
+                window.location.href = "/Auth/Login";
+                return;
+            }
+
+            // API'den klasörleri çekme işlemi
+            $.ajax({
+                url: "https://localhost:7218/api/Folders", // API portumuz
+                type: "GET",
+                headers: {
+                    "Authorization": "Bearer " + token // Yaka kartımızı gösteriyoruz!
+                },
+                success: function (data) {
+                    var html = "";
+                    $.each(data, function (index, item) {
+                        // Tarihi biraz daha okunabilir formata çevirelim
+                        var date = new Date(item.created).toLocaleDateString('tr-TR');
+
+                        html += "<tr>";
+                        html += "<td>" + item.id + "</td>";
+                        html += "<td><i class='fas fa-folder text-warning mr-2'></i> " + item.name + "</td>";
+                        html += "<td>" + date + "</td>";
+                        html += "</tr>";
+                    });
+
+                    // Oluşturduğumuz HTML'i tablonun içine basıyoruz
+                    $("#folderList").html(html);
+                },
+                error: function (err) {
+                    console.log(err);
+                    alert("Klasörler getirilirken bir hata oluştu! Token süresi dolmuş olabilir.");
+                }
+            });
+                    // Kaydet butonuna tıklandığında çalışacak kod
+        $("#btnSaveFolder").click(function () {
+            var folderName = $("#txtFolderName").val();
+
+            if (!folderName) {
+                alert("Lütfen bir klasör adı girin!");
+                return;
+            }
+
+            var newFolderData = {
+                name: folderName,
+                parentFolderId: null // Şimdilik hep ana dizine ekliyoruz
+            };
+
+            $.ajax({
+                url: "https://localhost:7218/api/Folders", // POST atacağımız API adresi
+                type: "POST",
+                headers: {
+                    "Authorization": "Bearer " + token // Yaka kartımızı yine gösteriyoruz
+                },
+                contentType: "application/json",
+                data: JSON.stringify(newFolderData),
+                success: function (response) {
+                    // Pop-up'ı kapat
+                    $('#addFolderModal').modal('hide');
+                    // Listeyi güncellemek için sayfayı yenile
+                    location.reload();
+                },
+                error: function (err) {
+                    alert("Klasör eklenirken bir hata oluştu!");
+                }
+            });
+        });
+        });
+    </script>
+}
