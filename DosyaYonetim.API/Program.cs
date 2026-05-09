@@ -75,6 +75,15 @@ builder.Services.AddAuthentication(options =>
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["TokenOption:SecurityKey"]))
     };
 });
+
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAll",
+        b => b.AllowAnyOrigin()
+              .AllowAnyMethod()
+              .AllowAnyHeader());
+});
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -85,9 +94,13 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseAuthentication();
-app.UseAuthorization();
 
-app.MapControllers();
+//ALTIN SIRALAMA:
+app.UseRouting(); // 1. Önce isteðin nereye gideceðini anla
+app.UseCors("AllowAll"); // 2. Dýþarýdan (UI'dan) geliyorsa kapýyý aç
+app.UseAuthentication(); // 3. Kimliðini kontrol et (Token var mý?)
+app.UseAuthorization(); // 4. Yetkisi var mý kontrol et
+
+app.MapControllers(); // 5. Ve son olarak Controller'a gönder
 
 app.Run();

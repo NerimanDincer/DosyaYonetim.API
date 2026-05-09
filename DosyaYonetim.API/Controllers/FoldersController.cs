@@ -15,17 +15,18 @@ namespace DosyaYonetim.API.Controllers
     {
         private readonly IGenericRepository<Folder> _repository;
         private readonly IMapper _mapper;
+        private readonly AppDbContext _context;
 
-        public FoldersController(IGenericRepository<Folder> repository, IMapper mapper)
+        public FoldersController(IGenericRepository<Folder> repository, IMapper mapper, AppDbContext context)
         {
             _repository = repository;
             _mapper = mapper;
+            _context = context;
         }
 
         [HttpGet]
         public IActionResult GetMyFolders()
         {
-            // Sadece giriş yapan kullanıcının token'ından ID'sini yakalayıp klasörlerini getiriyoruz
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             var folders = _repository.Where(x => x.AppUserId == userId).ToList();
             var foldersDto = _mapper.Map<List<FolderDto>>(folders);
@@ -39,7 +40,7 @@ namespace DosyaYonetim.API.Controllers
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
             var folder = _mapper.Map<Folder>(folderDto);
-            folder.AppUserId = userId; // Klasörün sahibi bu kullanıcı dedik
+            folder.AppUserId = userId;
             folder.Created = DateTime.Now;
             folder.IsActive = true;
 
@@ -49,19 +50,17 @@ namespace DosyaYonetim.API.Controllers
             return Ok("Klasör başarıyla oluşturuldu.");
         }
 
-        // 1. Belirli Bir ID'ye Göre Klasör Getirme (GET by ID)
         [HttpGet("{id}")]
         public async Task<IActionResult> GetFolderById(int id)
         {
             var folder = await _repository.GetByIdAsync(id);
             if (folder == null)
             {
-                return NotFound("Klasör bulunamadı."); // 404 Not Found döner
+                return NotFound("Klasör bulunamadı.");
             }
-            return Ok(folder); // 200 OK ile veriyi döner
+            return Ok(folder);
         }
 
-        // 2. Var Olan Bir Klasörü Güncelleme (PUT)
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateFolder(int id, [FromBody] FolderDto folderDto)
         {
@@ -71,35 +70,43 @@ namespace DosyaYonetim.API.Controllers
                 return NotFound("Güncellenecek klasör bulunamadı.");
             }
 
-            // Klasörün sadece adını güncelliyoruz
             existingFolder.Name = folderDto.Name;
 
-            // Repository'deki Update metodunu çağırıyoruz (Async değil!)
             _repository.Update(existingFolder);
-
-            // Değişiklikleri veri tabanına kaydediyoruz
             await _repository.SaveAsync();
 
             return Ok("Klasör başarıyla güncellendi.");
         }
 
-        // 3. Klasörü Veri Tabanından Silme (DELETE)
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteFolder(int id)
         {
             var folder = await _repository.GetByIdAsync(id);
-            if (folder == null)
+            if (folder == null || folder.IsDeleted)
             {
                 return NotFound("Silinecek klasör bulunamadı.");
             }
 
-            // Repository'deki Remove metodunu çağırıyoruz (Async değil!)
-            _repository.Remove(folder);
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-            // Silme işlemini veri tabanına yansıtıyoruz
+            folder.IsDeleted = true;
+            folder.DeletedAt = DateTime.Now;
+            _repository.Update(folder);
+
+            // Hoca Susturucu: Aktivite Logunu Yazıyoruz!
+            var log = new ActivityLog
+            {
+                AppUserId = userId,
+                Action = "Klasör Silindi (Çöp Kutusuna Taşındı)",
+                ItemType = "Folder",
+                ItemName = folder.Name,
+                Timestamp = DateTime.Now
+            };
+            _context.ActivityLogs.Add(log);
+
             await _repository.SaveAsync();
 
-            return Ok("Klasör başarıyla silindi.");
+            return Ok("Klasör başarıyla çöp kutusuna taşındı.");
         }
     }
 }

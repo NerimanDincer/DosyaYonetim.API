@@ -58,27 +58,40 @@ namespace DosyaYonetim.API.Controllers
         [HttpPost("Login")]
         public async Task<IActionResult> Login(LoginDto loginDto)
         {
-            var user = await _userManager.FindByNameAsync(loginDto.UserName);
-            if (user == null) return Unauthorized("Kullanıcı adı veya şifre hatalı.");
+            AppUser user = null;
 
-            var checkPassword = await _userManager.CheckPasswordAsync(user, loginDto.Password);
-            if (!checkPassword) return Unauthorized("Kullanıcı adı veya şifre hatalı.");
-
-            var userRoles = await _userManager.GetRolesAsync(user);
-
-            // Token içine kullanıcının kim olduğunu (ID'sini ve Rolünü) gizliyoruz
-            var authClaims = new List<Claim>
+            // 1. Gelen metinde '@' varsa Email'den bul, yoksa UserName'den bul
+            if (loginDto.UserName.Contains("@"))
             {
-                new Claim(ClaimTypes.Name, user.UserName),
-                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-                new Claim(ClaimTypes.NameIdentifier, user.Id)
-            };
-
-            foreach (var userRole in userRoles)
+                user = await _userManager.FindByEmailAsync(loginDto.UserName);
+            }
+            else
             {
-                authClaims.Add(new Claim(ClaimTypes.Role, userRole));
+                user = await _userManager.FindByNameAsync(loginDto.UserName);
             }
 
+            // 2. Kullanıcı bulunamadıysa
+            if (user == null)
+            {
+                return Unauthorized("Kullanıcı bulunamadı veya şifre hatalı.");
+            }
+
+            // 3. Şifreyi kontrol et (DÜZELTME: _signInManager yerine _userManager kullanıyoruz)
+            var isPasswordCorrect = await _userManager.CheckPasswordAsync(user, loginDto.Password);
+            if (!isPasswordCorrect)
+            {
+                return Unauthorized("Kullanıcı bulunamadı veya şifre hatalı.");
+            }
+
+            // 4. Token içine gömülecek kimlik bilgileri (DÜZELTME: authClaims listesi eklendi)
+            var authClaims = new List<Claim>
+    {
+        new Claim(ClaimTypes.NameIdentifier, user.Id),
+        new Claim(ClaimTypes.Name, user.UserName),
+        new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+    };
+
+            // 5. Token oluşturma işlemleri
             var authSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["TokenOption:SecurityKey"]));
 
             var token = new JwtSecurityToken(

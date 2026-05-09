@@ -18,7 +18,7 @@
 
     <!-- Custom styles for this template-->
     <link href="~/sbadmin/css/sb-admin-2.min.css" rel="stylesheet">
-
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 
 <body id="page-top">
@@ -34,7 +34,7 @@
                 <div class="sidebar-brand-icon rotate-n-15">
                     <i class="fas fa-laugh-wink"></i>
                 </div>
-                <div class="sidebar-brand-text mx-3">SB Admin <sup>2</sup></div>
+                <div class="sidebar-brand-text mx-3">DOSYA YÖNETİM</div>
             </a>
 
             <!-- Divider -->
@@ -42,9 +42,30 @@
 
             <!-- Nav Item - Dashboard -->
             <li class="nav-item">
-                <a class="nav-link" href="index.html">
-                    <i class="fas fa-fw fa-tachometer-alt"></i>
-                    <span>Kategoriler</span>
+                <a class="nav-link" href="/Folders/Index">
+                    <i class="fas fa-fw fa-folder"></i>
+                    <span>Klasörlerim</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a class="nav-link" href="/Documents/Index">
+                    <i class="fas fa-fw fa-file-alt"></i>
+                    <span>Dosyalarım</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a class="nav-link" href="/Logs/Index">
+                    <i class="fas fa-fw fa-list"></i>
+                    <span>Sistem Logları</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a class="nav-link" href="/Trash/Index">
+                    <i class="fas fa-fw fa-trash"></i>
+                    <span>Çöp Kutusu</span>
                 </a>
             </li>
 
@@ -401,7 +422,7 @@
                 <div class="modal-body">Select "Logout" below if you are ready to end your current session.</div>
                 <div class="modal-footer">
                     <button class="btn btn-secondary" type="button" data-dismiss="modal">Cancel</button>
-                    <a class="btn btn-primary" href="login.html">Logout</a>
+                    <a class="btn btn-primary" href="#" id="logoutBtn">Logout</a>
                 </div>
             </div>
         </div>
@@ -416,6 +437,43 @@
 
     <!-- Custom scripts for all pages-->
     <script src="~/sbadmin/js/sb-admin-2.min.js"></script>
+
+    <script>
+        // Sayfa yüklendiğinde çalışır
+        $(document).ready(function () {
+            // LocalStorage'dan Token'ı al (Giriş yaparken buraya kaydedeceğiz)
+            var token = localStorage.getItem("token");
+
+            // Eğer token yoksa ve adam login sayfasında değilse, zorla logine yolla!
+            if (!token && window.location.pathname !== "/Auth/Login") {
+                window.location.href = "/Auth/Login";
+            }
+
+            // Tüm AJAX isteklerine otomatik olarak Authorization: Bearer <token> ekle!
+            $.ajaxSetup({
+                beforeSend: function (xhr) {
+                    if (token) {
+                        xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+                    }
+                },
+                // Eğer API'den 401 (Yetkisiz) hatası gelirse, token süresi bitmiştir. Logine at.
+                error: function (jqXHR, textStatus, errorThrown) {
+                    if (jqXHR.status === 401) {
+                        localStorage.removeItem("token");
+                        window.location.href = "/Auth/Login";
+                    }
+                }
+            });
+
+            // Logout İşlemi (Arayüzden token'ı silmek yeterlidir)
+            $("#logoutBtn").click(function(e){
+                e.preventDefault();
+                localStorage.removeItem("token");
+                window.location.href = "/Auth/Login";
+            });
+        });
+    </script>
+
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 

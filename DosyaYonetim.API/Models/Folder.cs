@@ -4,15 +4,15 @@
     {
         public string Name { get; set; }
 
-        // Eğer bu klasör başka bir klasörün içindeyse onun ID'si, yoksa null (ana dizin)
+        // Öz-yinelemeli (Recursive) İlişki: Bir klasörün bir üst klasörü olabilir
         public int? ParentFolderId { get; set; }
         public Folder? ParentFolder { get; set; }
 
-        // Bu klasörü oluşturan kullanıcı
+        // Bir klasörün sahibi olan kullanıcı
         public string AppUserId { get; set; }
         public AppUser? AppUser { get; set; }
 
-        // Bir klasörün içinde alt klasörler ve dosyalar olabilir
+        // Bir klasörün içinde birden fazla alt klasör ve dosya olabilir
         public ICollection<Folder>? SubFolders { get; set; }
         public ICollection<Document>? Documents { get; set; }
     }
